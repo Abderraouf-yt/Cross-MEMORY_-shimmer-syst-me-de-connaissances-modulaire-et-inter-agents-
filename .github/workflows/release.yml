@@ -9,7 +9,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build release archive
         run: |
           tar czf memory-${{ github.ref_name }}.tar.gz \
@@ -17,7 +17,7 @@ jobs:
             LICENSE README.md docs/ \
             --exclude='.git' --exclude='node_modules'
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: memory-${{ github.ref_name }}.tar.gz
           generate_release_notes: true
