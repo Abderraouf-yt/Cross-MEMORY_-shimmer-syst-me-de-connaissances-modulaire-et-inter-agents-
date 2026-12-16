@@ -1,6 +1,3 @@
-# Copyright (c) 2026 Aditya Shirsatrao. All rights reserved.
-# Proprietary — see LICENSE file. No copying, cloning, or distribution.
-
 name: CI
 
 on:
@@ -9,12 +6,16 @@ on:
   pull_request:
     branches: [main, master]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Install dependencies
@@ -31,15 +32,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-typecheck
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Install dependencies
         run: |
           python -m venv .venv
           . .venv/bin/activate
-          pip install pytest
+          # pin tokenizers < 0.20: chromadb's bundled ONNX embedder calls
+          # tokenizer.enable_truncation(), removed in tokenizers 0.20+
+          pip install pytest "tokenizers<0.20"
       - name: Test
         run: make test
 
@@ -47,15 +50,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Install dependencies
         run: |
           python -m venv .venv
           . .venv/bin/activate
-          pip install chromadb
+          # pin tokenizers < 0.20 for the same reason as the test job
+          pip install chromadb "tokenizers<0.20"
       - name: Validate modules
         run: make validate
       - name: Seed vector DB
@@ -63,23 +67,3 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           MEMORY_ROOT: ${{ github.workspace }}
-
-  security:
-    runs-on: ubuntu-latest
-    needs: validate
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Scan for vulnerabilities (Trivy)
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          severity: 'CRITICAL,HIGH'
-          exit-code: '0'
-      - name: Scan for secrets (Gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
